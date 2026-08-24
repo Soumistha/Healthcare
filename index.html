@@ -1,0 +1,458 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Clinic — Appointment Manager</title>
+<style>
+  :root {
+    --ink: #16302b;
+    --paper: #f6f4ee;
+    --clinical: #2f6f62;
+    --clinical-light: #e4efe9;
+    --accent: #c8663a;
+    --line: #d8d3c4;
+    --danger: #b3432b;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    font-family: "Iowan Old Style", "Georgia", serif;
+    background: var(--paper);
+    color: var(--ink);
+  }
+  header {
+    padding: 28px 32px 20px;
+    border-bottom: 2px solid var(--ink);
+  }
+  header h1 {
+    margin: 0;
+    font-size: 26px;
+    letter-spacing: 0.02em;
+    font-weight: 600;
+  }
+  header p { margin: 4px 0 0; color: #5a6b64; font-family: -apple-system, sans-serif; font-size: 13px; }
+  nav {
+    display: flex;
+    gap: 0;
+    border-bottom: 1px solid var(--line);
+    background: var(--paper);
+  }
+  nav button {
+    font-family: -apple-system, sans-serif;
+    padding: 12px 22px;
+    border: none;
+    background: transparent;
+    cursor: pointer;
+    font-size: 14px;
+    color: #5a6b64;
+    border-bottom: 3px solid transparent;
+  }
+  nav button.active { color: var(--ink); border-bottom-color: var(--accent); font-weight: 600; }
+  main { max-width: 880px; margin: 0 auto; padding: 28px 32px 80px; }
+  .panel { display: none; }
+  .panel.active { display: block; }
+  .card {
+    background: white;
+    border: 1px solid var(--line);
+    border-radius: 4px;
+    padding: 20px;
+    margin-bottom: 16px;
+  }
+  h2 { font-size: 18px; margin-top: 0; }
+  h3 { font-size: 14px; text-transform: uppercase; letter-spacing: 0.06em; color: var(--clinical); font-family: -apple-system, sans-serif; }
+  label { display: block; font-family: -apple-system, sans-serif; font-size: 12px; color: #5a6b64; margin: 10px 0 4px; }
+  input, select, textarea {
+    width: 100%;
+    padding: 8px 10px;
+    border: 1px solid var(--line);
+    border-radius: 3px;
+    font-family: -apple-system, sans-serif;
+    font-size: 14px;
+  }
+  textarea { min-height: 80px; }
+  button.action {
+    font-family: -apple-system, sans-serif;
+    background: var(--clinical);
+    color: white;
+    border: none;
+    padding: 9px 18px;
+    border-radius: 3px;
+    cursor: pointer;
+    font-size: 13px;
+    margin-top: 12px;
+  }
+  button.action:hover { background: var(--ink); }
+  button.secondary { background: var(--paper); color: var(--ink); border: 1px solid var(--line); }
+  .slot-grid { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+  .slot {
+    font-family: -apple-system, sans-serif;
+    font-size: 13px;
+    padding: 7px 12px;
+    border: 1px solid var(--clinical);
+    border-radius: 3px;
+    background: var(--clinical-light);
+    cursor: pointer;
+  }
+  .slot:hover { background: var(--clinical); color: white; }
+  .appt-row { border-bottom: 1px solid var(--line); padding: 10px 0; font-family: -apple-system, sans-serif; font-size: 13px; }
+  .badge { display: inline-block; font-size: 11px; padding: 2px 8px; border-radius: 10px; background: var(--clinical-light); color: var(--clinical); font-family: -apple-system, sans-serif; margin-left: 6px; }
+  .badge.high { background: #fbe4de; color: var(--danger); }
+  .msg { font-family: -apple-system, sans-serif; font-size: 13px; padding: 8px 12px; border-radius: 3px; margin-top: 10px; }
+  .msg.ok { background: var(--clinical-light); color: var(--clinical); }
+  .msg.err { background: #fbe4de; color: var(--danger); }
+  .hint { font-family: -apple-system, sans-serif; font-size: 12px; color: #8a9591; margin-top: 6px; }
+</style>
+</head>
+<body>
+
+<header>
+  <h1>Clinic Appointment &amp; Follow-up Manager</h1>
+  <p>Patient · Doctor · Admin portals — talk to the API at <code id="api-base"></code></p>
+</header>
+
+<nav>
+  <button data-panel="login" class="active">Sign in / Register</button>
+  <button data-panel="patient">Patient</button>
+  <button data-panel="doctor">Doctor</button>
+  <button data-panel="admin">Admin</button>
+</nav>
+
+<main>
+
+  <!-- LOGIN / REGISTER -->
+  <section id="panel-login" class="panel active">
+    <div class="card">
+      <h2>Sign in</h2>
+      <label>Email</label><input id="login-email" type="email" />
+      <label>Password</label><input id="login-password" type="password" />
+      <button class="action" onclick="login()">Sign in</button>
+      <div id="login-msg"></div>
+    </div>
+    <div class="card">
+      <h2>Register as patient</h2>
+      <p class="hint">Doctors and admins are created by the admin portal / seed script, not here.</p>
+      <label>Full name</label><input id="reg-name" />
+      <label>Email</label><input id="reg-email" type="email" />
+      <label>Password</label><input id="reg-password" type="password" />
+      <label>Phone (optional)</label><input id="reg-phone" />
+      <button class="action" onclick="registerPatient()">Create account</button>
+      <div id="register-msg"></div>
+    </div>
+    <div class="card" id="whoami-card" style="display:none;">
+      <h3>Signed in</h3>
+      <div id="whoami"></div>
+      <button class="action secondary" onclick="logout()">Sign out</button>
+    </div>
+  </section>
+
+  <!-- PATIENT -->
+  <section id="panel-patient" class="panel">
+    <div class="card">
+      <h2>Find a doctor</h2>
+      <label>Specialization</label><input id="search-spec" placeholder="e.g. Cardiology" />
+      <button class="action" onclick="searchDoctors()">Search</button>
+      <div id="doctor-results" style="margin-top:12px;"></div>
+    </div>
+    <div class="card" id="slots-card" style="display:none;">
+      <h2>Available slots</h2>
+      <label>Date</label><input id="slot-date" type="date" />
+      <button class="action" onclick="loadSlots()">Load slots</button>
+      <div class="slot-grid" id="slot-grid"></div>
+    </div>
+    <div class="card" id="symptom-card" style="display:none;">
+      <h2>Describe your symptoms</h2>
+      <p class="hint">This slot is held for 5 minutes while you fill this in.</p>
+      <textarea id="symptom-text" placeholder="e.g. persistent headache for 3 days, mild fever..."></textarea>
+      <button class="action" onclick="confirmAppointment()">Confirm appointment</button>
+      <div id="confirm-msg"></div>
+    </div>
+    <div class="card">
+      <h2>My appointments</h2>
+      <button class="action secondary" onclick="loadPatientAppointments()">Refresh</button>
+      <div id="patient-appts"></div>
+    </div>
+  </section>
+
+  <!-- DOCTOR -->
+  <section id="panel-doctor" class="panel">
+    <div class="card">
+      <h2>My appointments</h2>
+      <button class="action secondary" onclick="loadDoctorAppointments()">Refresh</button>
+      <div id="doctor-appts"></div>
+    </div>
+    <div class="card">
+      <h2>Submit post-visit notes</h2>
+      <label>Appointment ID</label><input id="pv-appt-id" placeholder="paste from the list above" />
+      <label>Clinical notes</label><textarea id="pv-notes"></textarea>
+      <label>Prescription</label><textarea id="pv-prescription" placeholder="e.g. Amoxicillin 500mg - 3x/day for 5 days"></textarea>
+      <button class="action" onclick="submitPostVisit()">Generate patient summary &amp; send</button>
+      <div id="pv-msg"></div>
+    </div>
+  </section>
+
+  <!-- ADMIN -->
+  <section id="panel-admin" class="panel">
+    <div class="card">
+      <h2>Create doctor profile</h2>
+      <label>Full name</label><input id="doc-name" />
+      <label>Email</label><input id="doc-email" type="email" />
+      <label>Temporary password</label><input id="doc-password" type="password" />
+      <label>Specialization</label><input id="doc-spec" />
+      <label>Working hours start</label><input id="doc-start" type="time" value="09:00" />
+      <label>Working hours end</label><input id="doc-end" type="time" value="17:00" />
+      <label>Slot duration (minutes)</label><input id="doc-slot-dur" type="number" value="30" />
+      <button class="action" onclick="createDoctor()">Create doctor</button>
+      <div id="doc-msg"></div>
+    </div>
+    <div class="card">
+      <h2>Mark doctor on leave</h2>
+      <label>Doctor ID</label><input id="leave-doctor-id" />
+      <label>Leave date</label><input id="leave-date" type="date" />
+      <label>Reason (optional)</label><input id="leave-reason" />
+      <button class="action" onclick="markLeave()">Mark leave</button>
+      <p class="hint">Affected patients on this date are auto-notified by email and their calendar events removed.</p>
+      <div id="leave-msg"></div>
+    </div>
+    <div class="card">
+      <h2>All doctors</h2>
+      <button class="action secondary" onclick="loadAllDoctors()">Refresh</button>
+      <div id="all-doctors"></div>
+    </div>
+  </section>
+
+</main>
+
+<script>
+const API_BASE = window.location.origin;
+document.getElementById('api-base').textContent = API_BASE;
+
+let state = { token: null, role: null, userId: null, selectedDoctorId: null, selectedSlot: null, heldAppointmentId: null };
+
+// ---------- Nav ----------
+document.querySelectorAll('nav button').forEach(btn => {
+  btn.addEventListener('click', () => {
+    document.querySelectorAll('nav button').forEach(b => b.classList.remove('active'));
+    document.querySelectorAll('.panel').forEach(p => p.classList.remove('active'));
+    btn.classList.add('active');
+    document.getElementById('panel-' + btn.dataset.panel).classList.add('active');
+  });
+});
+
+function authHeaders() {
+  return state.token ? { 'Authorization': 'Bearer ' + state.token } : {};
+}
+
+async function api(path, opts = {}) {
+  const res = await fetch(API_BASE + path, {
+    ...opts,
+    headers: { ...(opts.headers || {}), ...authHeaders() },
+  });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) throw new Error(data.detail || 'Request failed');
+  return data;
+}
+
+// ---------- Auth ----------
+async function login() {
+  const email = document.getElementById('login-email').value;
+  const password = document.getElementById('login-password').value;
+  const msg = document.getElementById('login-msg');
+  try {
+    const body = new URLSearchParams();
+    body.set('username', email);
+    body.set('password', password);
+    const res = await fetch(API_BASE + '/auth/login', { method: 'POST', body });
+    const data = await res.json();
+    if (!res.ok) throw new Error(data.detail || 'Login failed');
+    state.token = data.access_token;
+    state.role = data.role;
+    state.userId = data.user_id;
+    msg.innerHTML = '<div class="msg ok">Signed in as ' + data.role + '</div>';
+    document.getElementById('whoami-card').style.display = 'block';
+    document.getElementById('whoami').textContent = email + ' (' + data.role + ')';
+  } catch (e) {
+    msg.innerHTML = '<div class="msg err">' + e.message + '</div>';
+  }
+}
+
+function logout() {
+  state = { token: null, role: null, userId: null, selectedDoctorId: null, selectedSlot: null, heldAppointmentId: null };
+  document.getElementById('whoami-card').style.display = 'none';
+}
+
+async function registerPatient() {
+  const msg = document.getElementById('register-msg');
+  try {
+    const payload = {
+      full_name: document.getElementById('reg-name').value,
+      email: document.getElementById('reg-email').value,
+      password: document.getElementById('reg-password').value,
+      phone: document.getElementById('reg-phone').value || null,
+    };
+    const data = await api('/auth/register/patient', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload),
+    });
+    state.token = data.access_token; state.role = data.role; state.userId = data.user_id;
+    msg.innerHTML = '<div class="msg ok">Account created and signed in.</div>';
+  } catch (e) {
+    msg.innerHTML = '<div class="msg err">' + e.message + '</div>';
+  }
+}
+
+// ---------- Patient ----------
+async function searchDoctors() {
+  const spec = document.getElementById('search-spec').value;
+  const results = document.getElementById('doctor-results');
+  try {
+    const docs = await api('/patient/doctors' + (spec ? '?specialization=' + encodeURIComponent(spec) : ''));
+    results.innerHTML = docs.map(d =>
+      `<div class="appt-row">Dr. ${d.full_name} — ${d.specialization}
+        <button class="action secondary" style="margin-top:0;margin-left:8px;" onclick="selectDoctor('${d.id}')">Select</button>
+      </div>`
+    ).join('') || '<p class="hint">No doctors found.</p>';
+  } catch (e) {
+    results.innerHTML = '<div class="msg err">' + e.message + '</div>';
+  }
+}
+
+function selectDoctor(id) {
+  state.selectedDoctorId = id;
+  document.getElementById('slots-card').style.display = 'block';
+}
+
+async function loadSlots() {
+  const date = document.getElementById('slot-date').value;
+  const grid = document.getElementById('slot-grid');
+  try {
+    const slots = await api(`/appointments/available-slots?doctor_id=${state.selectedDoctorId}&for_date=${date}`);
+    grid.innerHTML = slots.map(s => `<div class="slot" onclick="holdSlot('${date}','${s.start_time}')">${s.start_time}</div>`).join('') || '<p class="hint">No slots available.</p>';
+  } catch (e) {
+    grid.innerHTML = '<div class="msg err">' + e.message + '</div>';
+  }
+}
+
+async function holdSlot(date, startTime) {
+  try {
+    const appt = await api('/appointments/hold', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ doctor_id: state.selectedDoctorId, appointment_date: date, start_time: startTime }),
+    });
+    state.heldAppointmentId = appt.id;
+    document.getElementById('symptom-card').style.display = 'block';
+  } catch (e) {
+    alert(e.message);
+  }
+}
+
+async function confirmAppointment() {
+  const msg = document.getElementById('confirm-msg');
+  try {
+    await api('/appointments/confirm', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ appointment_id: state.heldAppointmentId, symptom_text: document.getElementById('symptom-text').value }),
+    });
+    msg.innerHTML = '<div class="msg ok">Appointment confirmed. Confirmation email sent.</div>';
+    loadPatientAppointments();
+  } catch (e) {
+    msg.innerHTML = '<div class="msg err">' + e.message + '</div>';
+  }
+}
+
+async function loadPatientAppointments() {
+  const el = document.getElementById('patient-appts');
+  try {
+    const appts = await api('/patient/appointments');
+    el.innerHTML = appts.map(a =>
+      `<div class="appt-row">${a.appointment_date} ${a.start_time} — status: ${a.status}
+        ${a.urgency_level ? '<span class="badge ' + (a.urgency_level === 'High' ? 'high' : '') + '">' + a.urgency_level + '</span>' : ''}
+      </div>`
+    ).join('') || '<p class="hint">No appointments yet.</p>';
+  } catch (e) {
+    el.innerHTML = '<div class="msg err">' + e.message + '</div>';
+  }
+}
+
+// ---------- Doctor ----------
+async function loadDoctorAppointments() {
+  const el = document.getElementById('doctor-appts');
+  try {
+    const appts = await api('/doctor/appointments');
+    el.innerHTML = appts.map(a =>
+      `<div class="appt-row">
+        <b>${a.id}</b><br/>
+        ${a.appointment_date} ${a.start_time} — status: ${a.status}
+        ${a.urgency_level ? '<span class="badge ' + (a.urgency_level === 'High' ? 'high' : '') + '">' + a.urgency_level + '</span>' : ''}
+        ${a.symptom_text ? '<div class="hint">Symptoms: ' + a.symptom_text + '</div>' : ''}
+      </div>`
+    ).join('') || '<p class="hint">No appointments yet.</p>';
+  } catch (e) {
+    el.innerHTML = '<div class="msg err">' + e.message + '</div>';
+  }
+}
+
+async function submitPostVisit() {
+  const msg = document.getElementById('pv-msg');
+  const apptId = document.getElementById('pv-appt-id').value;
+  try {
+    await api(`/appointments/${apptId}/post-visit`, {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        appointment_id: apptId,
+        doctor_notes: document.getElementById('pv-notes').value,
+        prescription: document.getElementById('pv-prescription').value,
+      }),
+    });
+    msg.innerHTML = '<div class="msg ok">Summary generated and sent to patient.</div>';
+  } catch (e) {
+    msg.innerHTML = '<div class="msg err">' + e.message + '</div>';
+  }
+}
+
+// ---------- Admin ----------
+async function createDoctor() {
+  const msg = document.getElementById('doc-msg');
+  try {
+    const payload = {
+      full_name: document.getElementById('doc-name').value,
+      email: document.getElementById('doc-email').value,
+      password: document.getElementById('doc-password').value,
+      specialization: document.getElementById('doc-spec').value,
+      working_hours_start: document.getElementById('doc-start').value,
+      working_hours_end: document.getElementById('doc-end').value,
+      slot_duration_minutes: parseInt(document.getElementById('doc-slot-dur').value, 10),
+    };
+    const doc = await api('/admin/doctors', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload) });
+    msg.innerHTML = '<div class="msg ok">Doctor created — ID: ' + doc.id + '</div>';
+  } catch (e) {
+    msg.innerHTML = '<div class="msg err">' + e.message + '</div>';
+  }
+}
+
+async function markLeave() {
+  const msg = document.getElementById('leave-msg');
+  const doctorId = document.getElementById('leave-doctor-id').value;
+  try {
+    await api(`/admin/doctors/${doctorId}/leaves`, {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ leave_date: document.getElementById('leave-date').value, reason: document.getElementById('leave-reason').value || null }),
+    });
+    msg.innerHTML = '<div class="msg ok">Leave marked. Affected patients notified.</div>';
+  } catch (e) {
+    msg.innerHTML = '<div class="msg err">' + e.message + '</div>';
+  }
+}
+
+async function loadAllDoctors() {
+  const el = document.getElementById('all-doctors');
+  try {
+    const docs = await api('/admin/doctors');
+    el.innerHTML = docs.map(d => `<div class="appt-row"><b>${d.id}</b><br/>Dr. ${d.full_name} — ${d.specialization} (${d.working_hours_start}–${d.working_hours_end})</div>`).join('') || '<p class="hint">No doctors yet.</p>';
+  } catch (e) {
+    el.innerHTML = '<div class="msg err">' + e.message + '</div>';
+  }
+}
+</script>
+
+</body>
+</html>

@@ -1,0 +1,28 @@
+# Secrets — never commit these. .env.example is the committed template.
+.env
+.env.*
+!.env.example
+*.pem
+client_secret*.json
+token.json
+
+# Local database
+*.db
+*.sqlite
+*.sqlite3
+
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.venv/
+venv/
+env/
+.pytest_cache/
+.mypy_cache/
+
+# Editor / OS
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
